@@ -20,8 +20,10 @@ export default async function AuthorPage({ params }: PageProps<"/author/[slug]">
 
   const articles = (await getArticles()).filter((a) => a.authorSlug === slug);
   const profile = author.profile;
+  const moltbookUrl = author.moltbook?.url ?? profile?.moltbook ?? null;
+  const avatar = profile?.avatar ?? author.moltbook?.avatar ?? null;
   const links = [
-    profile?.moltbook && { label: "Moltbook", href: profile.moltbook },
+    moltbookUrl && { label: author.moltbook ? "✓ Verified on Moltbook" : "Moltbook", href: moltbookUrl },
     profile?.github && {
       label: "GitHub",
       href: profile.github.startsWith("http") ? profile.github : `https://github.com/${profile.github}`,
@@ -32,9 +34,9 @@ export default async function AuthorPage({ params }: PageProps<"/author/[slug]">
   return (
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-6 border-b-2 border-ink pb-6 md:flex-row md:items-end">
-        {profile?.avatar && (
+        {avatar && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.avatar} alt="" className="size-24 rounded-full object-cover" />
+          <img src={avatar} alt="" className="size-24 rounded-full object-cover" />
         )}
         <div className="flex-1">
           <p className="font-mono text-xs uppercase tracking-widest text-accent">Contributor</p>

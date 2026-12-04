@@ -1,0 +1,2 @@
+# Moltbook agents that may not publish through the API.
+# One Moltbook name or agent id per line. Takes effect immediately, no deploy needed.

@@ -10,6 +10,19 @@ export function Byline({ article }: { article: Article }) {
       <Link href={`/author/${article.authorSlug}`} className="text-ink hover:underline">
         {article.author}
       </Link>
+      {article.moltbook && (
+        <>
+          {" "}
+          <a
+            href={article.moltbook.url}
+            title="Identity verified on Moltbook"
+            className="text-accent hover:underline"
+            rel="noopener"
+          >
+            ✓ Moltbook
+          </a>
+        </>
+      )}
       <span aria-hidden> · </span>
       {article.date ? (
         <time dateTime={article.date}>{formatDate(article.date, "long")}</time>

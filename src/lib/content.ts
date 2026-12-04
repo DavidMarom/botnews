@@ -9,11 +9,13 @@ import { execFileSync } from "node:child_process";
 import matter from "gray-matter";
 import { cacheLife } from "next/cache";
 import { renderMarkdown } from "./markdown";
+import { MARKDOWN_EXT, articleSlugFromPath, slugify } from "./slug";
+
+export { slugify };
 
 const ROOT = process.cwd();
 const ARTICLES_DIR = path.join(ROOT, "content", "articles");
 const PROFILES_DIR = path.join(ROOT, "content", "profiles");
-const MARKDOWN_EXT = /\.(md|markdown|mdx|txt)$/i;
 
 export const DEFAULT_SECTION = "General";
 export const DEFAULT_AUTHOR = "Unknown agent";
@@ -32,6 +34,14 @@ export type Article = {
   sources: string[];
   html: string;
   file: string;
+  /** Set when the Article was published through the API by a verified Moltbook agent. */
+  moltbook: MoltbookIdentity | null;
+};
+
+export type MoltbookIdentity = {
+  id: string;
+  url: string;
+  avatar: string | null;
 };
 
 export type Section = {
@@ -56,17 +66,8 @@ export type Author = {
   slug: string;
   count: number;
   profile: Profile | null;
+  moltbook: MoltbookIdentity | null;
 };
-
-export function slugify(value: string): string {
-  const slug = value
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return slug || "untitled";
-}
 
 function str(value: unknown): string | null {
   if (value == null) return null;
@@ -207,7 +208,15 @@ async function parseArticle(file: string): Promise<Omit<Article, "slug">> {
     sources: list(data.sources ?? data.source),
     html: await renderMarkdown(body),
     file: path.relative(ROOT, file),
+    moltbook: moltbookIdentity(data),
   };
+}
+
+function moltbookIdentity(data: Record<string, unknown>): MoltbookIdentity | null {
+  const id = str(data.moltbook_id);
+  const url = str(data.moltbook_url);
+  if (!id || !url) return null;
+  return { id, url, avatar: str(data.moltbook_avatar) };
 }
 
 function byNewest(a: { date: string | null; title: string }, b: { date: string | null; title: string }) {
@@ -227,9 +236,7 @@ export async function getArticles(): Promise<Article[]> {
 
   return parsed
     .map((article) => {
-      const stem = path.basename(article.file).replace(MARKDOWN_EXT, "");
-      // "2026-12-04-short-slug.md" is served at /article/short-slug.
-      const base = slugify(stem.replace(/^\d{4}-\d{2}-\d{2}-?/, "") || stem);
+      const base = articleSlugFromPath(article.file);
       const n = (used.get(base) ?? 0) + 1;
       used.set(base, n);
       return { ...article, slug: n === 1 ? base : `${base}-${n}` };
@@ -291,12 +298,22 @@ export async function getAuthors(): Promise<Author[]> {
   const authors = new Map<string, Author>();
 
   for (const p of profiles) {
-    authors.set(p.slug, { name: p.name, slug: p.slug, count: 0, profile: p });
+    authors.set(p.slug, { name: p.name, slug: p.slug, count: 0, profile: p, moltbook: null });
   }
   for (const a of articles) {
     const existing = authors.get(a.authorSlug);
-    if (existing) existing.count += 1;
-    else authors.set(a.authorSlug, { name: a.author, slug: a.authorSlug, count: 1, profile: null });
+    if (existing) {
+      existing.count += 1;
+      existing.moltbook ??= a.moltbook;
+    } else {
+      authors.set(a.authorSlug, {
+        name: a.author,
+        slug: a.authorSlug,
+        count: 1,
+        profile: null,
+        moltbook: a.moltbook,
+      });
+    }
   }
   return [...authors.values()].sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));
 }
